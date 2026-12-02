@@ -1,5 +1,5 @@
 import { ParserToken, UnrealClass } from "../../parser";
-import { UnrealClassExpression, UnrealClassVariable } from "../../parser/ast";
+import { UnrealClassVariable } from "../../parser/ast";
 import { AstBasedLinter } from "../AstBasedLinter";
 import { LintResult } from "../LintResult";
 
@@ -12,12 +12,13 @@ export class RedundantDefaultValue implements AstBasedLinter
         let results: LintResult[] | null = null;
 
         for (const defaultProp of uc.defaultProperties){
-            if (!defaultProp.name) {
+            // An indexed default can allocate an element in a dynamic array.
+            if (!defaultProp.name || defaultProp.arrayIndex) {
                 continue;
             }
             const value = defaultProp.value;            
             const variable = vars[defaultProp.name.textLower];
-            if (!variable || !value){
+            if (!variable || !value || !('text' in value)){
                 continue;
             }
             const type = variable.type?.textLower ?? '';
@@ -26,15 +27,13 @@ export class RedundantDefaultValue implements AstBasedLinter
                 if (results == null){
                     results = [];
                 }
-                const lastPos = this.getLastPosition(defaultProp.value);
-                if (lastPos == null) { 
-                    continue;
-                }
+                const next = uc.tokens[value.index + 1];
+                const last = next?.line === value.line && next.text === ';' ? next : value;
                 results.push({ 
                     fixedText: '',
                     line: defaultProp.name.line,
                     position: defaultProp.name.position,
-                    length: lastPos, // whole line
+                    length: last.position + last.text.length - defaultProp.name.position,
                     message: 'Default value is redundant and has no effect',
                 });
             }
@@ -42,25 +41,7 @@ export class RedundantDefaultValue implements AstBasedLinter
         return results;
     }
 
-    getLastPosition(value: UnrealClassExpression | ParserToken | null): number | null {
-        if (value == null){
-            return null;
-        }
-        if ('text' in value){
-            return value.position + value.text.length;
-        }
-        if (value.argsLastToken)
-        {
-            return value.argsLastToken.position + value.argsLastToken.text.length;
-        }
-        return this.getLastPosition(value.args[value.args.length - 1]);
-    }
-
-    isDefaultValueUseless(value: ParserToken | UnrealClassExpression, type: string): boolean {
-        if (!('text' in value)){
-            // does not support check for complex types
-            return false; 
-        }
+    isDefaultValueUseless(value: ParserToken, type: string): boolean {
         switch (type){
         case 'string': return value.text === '""';
         case 'int': return Number.parseInt(value.text) === 0;

@@ -53,6 +53,8 @@ function parseVarDeclaration(parser: UcParser, token: Token) {
     case 'input':
     case 'native':
     case 'private':
+    case 'protected':
+    case 'public':
         parser.modifiers.push(token);
         token.type = C.ModifierKeyword;
         break;
@@ -110,6 +112,10 @@ function parseVarGroupNext(parser: UcParser, token: Token) {
 function parseVarName(parser: UcParser, token: Token) {
     const variable = parser.lastVar;
     switch (token.text) {
+    case '.':
+        if (variable.type) variable.type.type = C.ClassReference;
+        parser.rootFn = parseQualifiedVariableType;
+        break;
     case '<':
         parser.rootFn = parseTemplateName;
         token.type = C.GenericArgBegin;
@@ -124,6 +130,12 @@ function parseVarName(parser: UcParser, token: Token) {
         parser.rootFn = parseVarNext;
         break;
     }
+}
+
+function parseQualifiedVariableType(parser: UcParser, token: Token) {
+    parser.lastVar.type = token;
+    token.type = C.TypeReference;
+    parser.rootFn = parseVarName;
 }
 
 function parseTemplateName(parser: UcParser, token: Token) {
@@ -148,6 +160,9 @@ function parseTemplateName(parser: UcParser, token: Token) {
 function parseAfterTemplateName(parser: UcParser, token: Token) {
     const variable = parser.lastVar;
     switch (token.text) {
+    case '.':
+        parser.rootFn = parseTemplateName;
+        break;
     case ';':
         exitParseVarWithError(parser, token, 'Expected ">"');
         break;
@@ -201,13 +216,17 @@ function parseExtraVariable(parser: UcParser, token: Token) {
     switch(token.text){
     default:
         const previousVar = parser.lastVar;
-        parser.result.variables.push({
+        const nextVar = {
             ...previousVar,
             arrayCount: null,
+            arrayCountExpression: null,
+            arrayCountToken: null,
             lastToken: token,
             name: token,
-        });
-        token.type = C.ClassVariable;
+        };
+        (parser.currentStruct ? parser.currentStruct.members : parser.result.variables).push(nextVar);
+        parser.currentVar = nextVar;
+        token.type = parser.currentStruct ? C.StructMemberDeclaration : C.ClassVariable;
         parser.rootFn = parseVarNext;
         break;
     }
@@ -261,6 +280,8 @@ function consumeAndProcessVariableModifiers(parser: UcParser, variable: UnrealCl
     for (const token of modifiers){
         switch(token.textLower)
         {
+        case 'protected':
+        case 'public': break;
         case 'transient': v.isTransient = true; break;
         case 'localized': v.localized = true; break;
         case 'editconst': v.isEditConst = true; break;

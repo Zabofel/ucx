@@ -38,6 +38,8 @@ export class UcParser{
     parentVar: UnrealClassVariable | null = null;
     parentVarScope: UnrealClassVariableDeclarationScope | null = null;
     statementEndToken: Token | null = null;
+    nativeBlockDepth = 0;
+    nativeBlockReturnFn: ParserFn | null = null;
 
     getAst() {
         return this.result;
@@ -46,7 +48,7 @@ export class UcParser{
     endOfFile(line: number, position: number) {
         const index = this.result.tokens.length;
         const token = new LazyParserToken(line, position, '', index);
-        if (this.rootFn !== parseNoneState){
+        if (this.rootFn !== parseNoneState || this.nativeBlockReturnFn){
             this.result.errors.push({ 
                 token, 
                 message: this.getEofErrorMessage()
@@ -110,6 +112,21 @@ export class UcParser{
             return;
         }
         
+        if (this.nativeBlockReturnFn) {
+            token.type = SemanticClass.Comment;
+            if (token.text === '{') this.nativeBlockDepth++;
+            if (token.text === '}' && --this.nativeBlockDepth === 0) {
+                this.rootFn = this.nativeBlockReturnFn;
+                this.nativeBlockReturnFn = null;
+            }
+            return;
+        }
+        if (token.textLower === 'cpptext' || token.textLower === 'cppstruct') {
+            this.nativeBlockReturnFn = this.rootFn;
+            this.nativeBlockDepth = 0;
+            token.type = SemanticClass.Keyword;
+            return;
+        }
         this.rootFn(this, token);
     }
 
@@ -161,7 +178,7 @@ export class UcParser{
             const last = this.codeBlockStack.length - 1;
             return this.codeBlockStack[last].body;
         }
-        if (this.currentClassState){
+        if (this.currentClassState && !this.currentlyInStateFunction){
             return this.currentClassState.body;
         }
         const fn = this.lastFn;

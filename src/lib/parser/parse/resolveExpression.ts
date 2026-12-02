@@ -1,6 +1,19 @@
 import { ParserToken as Token, SemanticClass, ParserToken } from "..";
 import { UnrealClassExpression, UnrealClassStatement } from "../ast/UnrealClassFunction";
 
+// Native binary operator precedences from Core.Object. Larger values bind less tightly.
+const binaryPrecedence = new Map<string, number>([
+    ['**', 12],
+    ['*', 16], ['/', 16], ['dot', 16], ['cross', 16], ['%', 18],
+    ['+', 20], ['-', 20],
+    ['<<', 22], ['>>', 22], ['>>>', 22],
+    ['<', 24], ['>', 24], ['<=', 24], ['>=', 24], ['==', 24], ['~=', 24], ['!=', 26],
+    ['&', 28], ['^', 28], ['|', 28],
+    ['&&', 30], ['^^', 30], ['||', 32],
+    ['*=', 34], ['/=', 34], ['+=', 34], ['-=', 34],
+    ['$', 40], ['@', 40], ['=', 255],
+]);
+
 export function resolveStatementExpression(
     tokens: Token[]
 ): UnrealClassStatement
@@ -139,45 +152,36 @@ function resolveSubExpression(
     }
 
 
-    // detect 2 arg operators
-    let level = 0;
-    let bestRating = 0;
+    let depth = 0;
+    let weakestPrecedence = 0;
     let bestIndex = -1;
     for (let i=begin; i<end; i+=1){
-        if (tokens[i].text === '('){
-            level += 1;
+        const token = tokens[i];
+        switch (token.text) {
+        case '(': case '[': depth++; break;
+        case ')': case ']': depth--; break;
         }
-        else if (tokens[i].text === ')')
-        {
-            level -= 1;
+        if (depth !== 0 || i === begin || i === end - 1) continue;
+        if (token.type !== SemanticClass.Operator && token.type !== SemanticClass.AssignmentOperator) continue;
+        const precedence = binaryPrecedence.get(token.textLower);
+        if (precedence === undefined || precedence < weakestPrecedence) continue;
+        const before = tokens[i - 1];
+        if (before.text === '.') continue;
+        if ((token.text === '-' || token.text === '+') &&
+            (before.type === SemanticClass.GenericArgBegin ||
+                before.type === SemanticClass.AssignmentOperator ||
+                (before.type === SemanticClass.Operator && before.text !== '++' && before.text !== '--'))) {
+            continue;
         }
-        if (level === 0){
-            switch (tokens[i].text){
-            case '&&':
-            case '||':
-                if (bestRating < 200){
-                    bestRating = 200;
-                    bestIndex = i;
-                }
-                break;
-            case '<':
-            case '>':
-            case '<=':
-            case '>=':
-                if (bestRating < 100){
-                    bestRating = 100;
-                    bestIndex = i;
-                }
-                break;
-            }
-            
-        }
+        // Use the rightmost operator on a tie to keep equal precedences left-associative.
+        weakestPrecedence = precedence;
+        bestIndex = i;
     }
     if (bestIndex !== -1){
         return {
             op: tokens[bestIndex],
             argsFirstToken: tokens[begin],
-            argsLastToken: tokens[end],
+            argsLastToken: tokens[end - 1],
             args: [
                 resolveSubExpression(tokens, begin, bestIndex),
                 resolveSubExpression(tokens, bestIndex + 1, end)

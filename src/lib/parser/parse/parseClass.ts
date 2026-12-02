@@ -20,6 +20,24 @@ function parseClassDecorators(parser: UcParser, token: Token) {
     let message: string;
     switch (token.textLower)
     {
+    case 'dynamicrecompile':
+    case 'instanced':
+    case 'placeable':
+    case 'notplaceable':
+    case 'editinlinenew':
+    case 'noteditinlinenew':
+    case 'collapsecategories':
+    case 'dontcollapsecategories':
+        token.type = SemanticClass.Keyword;
+        parser.result.classDeclarationLastToken = token;
+        break;
+    case 'hidecategories':
+    case 'showcategories':
+    case 'dependson':
+    case 'within':
+        token.type = SemanticClass.Keyword;
+        parser.rootFn = parseClassDecoratorArgument;
+        break;
     case 'expands':
     case 'extends':
         parser.result.classDeclarationLastToken = token;
@@ -97,6 +115,21 @@ function parseClassDecorators(parser: UcParser, token: Token) {
         parser.result.errors.push({ token, message });
         break;
     }
+}
+
+function parseClassDecoratorArgument(parser: UcParser, token: Token) {
+    if (token.text === '(') {
+        parser.parenOpenCount = 1;
+        parser.rootFn = parseClassDecoratorList;
+    } else {
+        token.type = SemanticClass.ClassReference;
+        parser.rootFn = parseClassDecorators;
+    }
+}
+
+function parseClassDecoratorList(parser: UcParser, token: Token) {
+    if (token.text === '(') parser.parenOpenCount++;
+    if (token.text === ')' && --parser.parenOpenCount === 0) parser.rootFn = parseClassDecorators;
 }
 
 function parseClassParent(parser: UcParser, token: Token) {

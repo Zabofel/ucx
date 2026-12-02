@@ -206,7 +206,7 @@
 						},
 						{
 							"name": "keyword.operator.unrealscript",
-							"match": "&&|\\^\\^|\\|\\||==|!=|\\*=|/=|\\+\\+|--|\\+=|-=|@|<<|>>|<=|>=|~=|\\+|-|\\*|/|<|>|%|\\$|~|&|\\^|\\||\\!|=|."
+							"match": "&&|\\^\\^|\\|\\||==|!=|\\*=|/=|\\+\\+|--|\\+=|-=|@|<<|>>>|>>|<=|>=|~=|\\+|-|\\*\\*|\\*|/|<|>|%|\\$|~|&|\\^|\\||\\!|=|."
 						}
 					]
 				},
@@ -478,7 +478,7 @@
 					}
 				},
 				{
-					"match": "(?i)\\b(operator|preoperator|postoperator|event|function)\\b\\s*(\\(([0-9]*)\\))?",
+					"match": "(?i)\\b(operator|preoperator|postoperator|event|function|delegate)\\b\\s*(\\(([0-9]*)\\))?",
 					"captures": {
 						"1": {
 							"name": "keyword.unrealscript"
@@ -503,7 +503,7 @@
 					"include": "#doublequotedstring"
 				},
 				{
-					"match": "&&|\\^\\^|\\|\\||==|!=|\\*=|/=|\\+\\+|--|\\+=|-=|$|@|<<|>>|<=|>=|~=|\\+|-|\\*|/|<|>|%|\\$|~|&|\\^|\\||\\!|=",
+					"match": "&&|\\^\\^|\\|\\||==|!=|\\*=|/=|\\+\\+|--|\\+=|-=|@|<<|>>>|>>|<=|>=|~=|\\+|-|\\*\\*|\\*|/|<|>|%|\\$|~|&|\\^|\\||\\!|=",
 					"name": "keyword.operator"
 				},
 				{
@@ -565,7 +565,7 @@
 				},
 				{
 					"name": "keyword.unrealscript",
-					"match": "(?i)\\b(native|static|final|out|local|new|if|else|for|while|goto|break|continue|return|super|self|function|event|ignores|exec|switch|case|assert|default)\\b\\s*(\\(([0-9]*)\\))?",
+					"match": "(?i)\\b(native|static|final|out|local|new|if|else|for|foreach|while|goto|break|continue|return|super|self|function|event|delegate|ignores|exec|switch|case|assert|default)\\b\\s*(\\(([0-9]*)\\))?",
 					"captures": {
 						"2": {
 							"name": "constant.numeric.unrealscript"
@@ -594,7 +594,7 @@
 					}
 				},
 				{
-					"match": "&&|\\^\\^|\\|\\||==|!=|\\*=|/=|\\+\\+|--|\\+=|-=|@|<<|>>|<=|>=|~=|\\+|-|\\*|/|<|>|%|\\$|~|&|\\^|\\||\\!|=|\\.",
+					"match": "&&|\\^\\^|\\|\\||==|!=|\\*=|/=|\\+\\+|--|\\+=|-=|@|<<|>>>|>>|<=|>=|~=|\\+|-|\\*\\*|\\*|/|<|>|%|\\$|~|&|\\^|\\||\\!|=|\\.",
 					"name": "keyword.operator"
 				},
 				{

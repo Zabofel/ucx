@@ -1,4 +1,4 @@
-import { SemanticClass as C, ParserToken, SemanticClass, UcParser } from "..";
+import { SemanticClass as C, UcParser } from "..";
 import { createEmptyUnrealClassFunction, UnrealClassExpression, UnrealClassFunctionArgument } from "../ast/UnrealClassFunction";
 import { Token } from "../types";
 import { clearModifiers } from "./parseModifiers";
@@ -32,6 +32,9 @@ export function parseFnBegin(parser: UcParser, token: Token)
     case 'event':
         fndecl.isEvent = true;
         break;
+    case 'delegate':
+        fndecl.isDelegate = true;
+        break;
     }
     container.push(fndecl);
     parser.rootFn = parseFnDeclaration;
@@ -51,9 +54,8 @@ function parseFnDeclaration(parser: UcParser, token: Token){
         parser.rootFn = parseFnPrecedence;
         return;
     }
-    fn.name = token;
-    token.type = C.FunctionDeclaration;
     parser.rootFn = parseFnParamBeginOrName;
+    parseFnParamBeginOrName(parser, token);
 }
 
 function parseFnPrecedence(parser: UcParser, token:Token) {
@@ -85,45 +87,32 @@ function parseFnPrecedenceEnd(parser: UcParser, token: Token) {
 }
 
 function parseFnParamBeginOrName(parser: UcParser, token:Token){
-    switch (token.text){
-    case "(":
-        parseFnParamBegin(parser, token);
-        break;
-    default:
-        const fn = parser.lastFn;
-        if (fn.name != null){
-            // misinterpreted, name is actually the type
-            fn.returnType = fn.name;
-            fn.returnType.type = C.TypeReference;
+    const fn = parser.lastFn;
+    if (token.text === '(') {
+        if (!fn.name) parser.result.errors.push({ token, message: 'Expected function name.' });
+        const returnTypeTokens = fn.returnTypeTokens ?? [];
+        fn.returnType = resolveFunctionType(returnTypeTokens).type;
+        if (returnTypeTokens.some(part => part.type === C.GenericArgBegin) &&
+            returnTypeTokens[returnTypeTokens.length - 1]?.type !== C.GenericArgEnd) {
+            parser.result.errors.push({ token, message: 'Expected ">" after generic return type.' });
         }
-        fn.name = token;
-        token.type = C.FunctionDeclaration;
-        break;
-    }
-}
-
-function parseFnParamBegin(parser:UcParser, token:Token){
-    let message = '';
-    switch (token.text){
-    case "(":
-        parser.lastFn.fnArgsFirstToken = token;
+        fn.fnArgsFirstToken = token;
         parser.fnArgTokens = [];
         parser.rootFn = parseFnParams;
-        break;
-    default: 
-        message = "Expected function parameters '('";
-        parser.result.errors.push({ token, message });
-        break;
+        return;
     }
+    // The last token before the parameters is the name, including symbolic operator names.
+    if (fn.name) (fn.returnTypeTokens ??= []).push(fn.name);
+    fn.name = token;
+    token.type = C.FunctionDeclaration;
 }
 
 function parseFnParams(parser: UcParser, token: Token)
 {
     const fn = parser.lastFn;
-    let message = '';
     switch (token.text){
     case ",":
-        token.type = SemanticClass.None;
+        token.type = C.None;
         fn.fnArgs.push(resolveFnArg(parser, parser.fnArgTokens));
         parser.fnArgTokens = [];
         break;
@@ -139,7 +128,28 @@ function parseFnParams(parser: UcParser, token: Token)
         break;
     }
 }
+
+function resolveFunctionType(tokens: Token[]) {
+    const genericStart = tokens.findIndex(token => token.text === '<');
+    for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+        switch (token.text) {
+        case '.': token.type = C.None; break;
+        case '<': token.type = C.GenericArgBegin; break;
+        case '>': token.type = C.GenericArgEnd; break;
+        default: token.type = tokens[i + 1]?.text === '.' ? C.ClassReference : C.TypeReference;
+        }
+    }
+    return {
+        type: tokens[(genericStart === -1 ? tokens.length : genericStart) - 1] ?? null,
+        template: genericStart === -1 ? null : tokens[tokens.length - 2] ?? null,
+    };
+}
+
 function resolveFnArg(parser: UcParser, tokens: Token[]): UnrealClassFunctionArgument {
+    if (!tokens.length) {
+        throw new Error('Empty function parameter declaration');
+    }
     const length = tokens.length;
     const last = length - 1;
     let arrayCount: number|null = null;
@@ -167,38 +177,26 @@ function resolveFnArg(parser: UcParser, tokens: Token[]): UnrealClassFunctionArg
             });
         }
     }
-    const name = tokens.length >= 1 ? tokens[tokens.length - 1] : null;
-    let type = tokens.length >= 2 ? tokens[tokens.length - 2] : null;
-    let template: Token|null = null;
-    let modifiersStart = 0;
-    let modifiersEnd = tokens.length >= 3 ? tokens.length - 2 : 0;
-    if (type?.text === '>'){
-        if (tokens.length >= 5) {
-            type = tokens[tokens.length - 5];
-            const close = tokens[tokens.length - 2];
-            const open = tokens[tokens.length - 4];
-            template = tokens[tokens.length - 3];
-            open.type = C.None;
-            close.type = C.None;
-            type.type = C.TypeReference;
-            template.type = C.TypeReference;
-            modifiersEnd = tokens.length - 5;
-        }
-        else {
+    const nameIndex = tokens.length - 1;
+    const name = tokens[nameIndex] ?? null;
+    let typeStart = nameIndex - 1;
+    if (tokens[typeStart]?.text === '>') {
+        const genericStart = tokens.findIndex(token => token.text === '<');
+        if (genericStart > 0 && genericStart + 1 < typeStart) {
+            typeStart = genericStart - 1;
+        } else {
             parser.result.errors.push({
                 message: "Invalid parameter type declaration.",
-                token: type,
+                token: tokens[typeStart],
             });
         }
     }
-    if (name != null){
+    while (typeStart >= 2 && tokens[typeStart - 1].text === '.') typeStart -= 2;
+    const typeTokens = tokens.slice(Math.max(0, typeStart), nameIndex);
+    const { type, template } = resolveFunctionType(typeTokens);
+    if (name) {
         name.type = C.LocalVariable;
-    }
-    if (type != null){
-        type.type = C.TypeReference;
-    }
-    else {
-        if (name) {
+        if (!type) {
             parser.result.errors.push({
                 message: 'Function parameter is missing type',
                 token: name,
@@ -209,7 +207,7 @@ function resolveFnArg(parser: UcParser, tokens: Token[]): UnrealClassFunctionArg
     let isOptional = false;
     let isCoerce = false;
     let isSkip = false;
-    for (let i = modifiersStart; i < modifiersEnd; i+=1){
+    for (let i = 0; i < typeStart; i+=1){
         const modifierToken = tokens[i];
         switch(modifierToken.textLower){
         case "out":
@@ -239,6 +237,7 @@ function resolveFnArg(parser: UcParser, tokens: Token[]): UnrealClassFunctionArg
     return { 
         name, 
         type, 
+        typeTokens,
         isOut, 
         isOptional, 
         isCoerce, 

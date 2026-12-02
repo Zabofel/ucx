@@ -60,7 +60,13 @@ function renderFunctionParameterIntoResult(def: UnrealClassFunctionArgument, res
     if (def.isOut) result.push('out ');
     if (def.isOptional) result.push('optional ');
     if (def.isCoerce) result.push('coerce ');
-    if (def.type) result.push(def.type.text, ' ');
+    if (def.typeTokens?.length) {
+        result.push(def.typeTokens.map(token => token.text).join(''), ' ');
+    } else if (def.type) {
+        result.push(def.type.text);
+        if (def.template) result.push('<', def.template.text, '>');
+        result.push(' ');
+    }
     if (def.name) result.push(def.name.text);
 }
 
@@ -174,9 +180,13 @@ function renderFnDecorators(result: string[], def: UnrealClassFunction) {
         }
     }
     else {
-        result.push(def.isEvent ? 'event ': 'function ');
+        result.push(def.isDelegate ? 'delegate ' : def.isEvent ? 'event ' : 'function ');
     }
-    if (def.returnType) result.push(def.returnType.text, ' ');
+    if (def.returnTypeTokens?.length) {
+        result.push(def.returnTypeTokens.map(token => token.text).join(''), ' ');
+    } else if (def.returnType) {
+        result.push(def.returnType.text, ' ');
+    }
 }
 
 function renderFnArgList(result: string[], def: UnrealClassFunction) {

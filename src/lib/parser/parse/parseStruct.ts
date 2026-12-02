@@ -5,6 +5,7 @@ import { Token } from "../types";
 import { clearModifiers } from "./parseModifiers";
 import { parseNoneState } from "./parseNoneState";
 import { parseVarBegin } from "./parseVar";
+import { parseEnumKeyword } from "./parseEnum";
 
 
 export function parseStructKeyword(parser: UcParser, token: Token){
@@ -53,6 +54,9 @@ function parseStructBodyBegin(parser: UcParser, token: Token) {
 
 export function parseStructBody(parser: UcParser, token: Token) {
     switch (token.textLower){
+    case 'enum':
+        parseEnumKeyword(parser, token);
+        break;
     case 'var':
         parseVarBegin(parser, token);
         break;

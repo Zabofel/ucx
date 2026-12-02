@@ -22,7 +22,9 @@ export interface UnrealClassFunction {
     isPreOperator: boolean,
     isPostOperator: boolean,
     isEvent: boolean,
+    isDelegate?: boolean;
     returnType: Token | null;
+    returnTypeTokens?: Token[];
     fnArgs: UnrealClassFunctionArgument[];
     fnArgsLastToken: Token | null;
     fnArgsFirstToken: Token | null;
@@ -80,6 +82,7 @@ export interface UnrealClassStatement extends UnrealClassExpression {
 
 export interface UnrealClassFunctionArgument {
     type: Token | null,
+    typeTokens?: Token[],
     name: Token | null,
     template: Token | null,
     isOut: boolean;

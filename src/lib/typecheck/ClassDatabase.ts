@@ -750,6 +750,12 @@ export class ClassDatabase
             }
         }
         if (!result && this.isTypeQuery(query)) {
+            const owner = this.getQualifiedTypeOwner(query);
+            if (owner) {
+                return owner.textLower === query.ast.name?.textLower
+                    ? this.findInheritedTypeSynmbol(query)
+                    : { found: false };
+            }
             // struct may be in same file
             result = this.findClassScopedSymbol(query.token, query.ast);
             if (!result?.structDefinition) {
@@ -840,6 +846,14 @@ export class ClassDatabase
                 }
             }
             if (this.isTypeQuery(query)) {
+                const ownerToken = this.getQualifiedTypeOwner(query);
+                if (ownerToken) {
+                    const owner = this.findClassDefinitionStr(ownerToken.textLower);
+                    if (owner.found) {
+                        return this.findInheritedTypeSynmbol({ ...query, ast: owner.ast, uri: owner.uri });
+                    }
+                    return this.findClassDefinitionForQueryToken(query);
+                }
                 // looking for parent definition
                 const result = this.findInheritedTypeSynmbol(query);
                 if (result.found) return result;
@@ -1527,9 +1541,17 @@ export class ClassDatabase
         return { found: false };
     }
 
+    private getQualifiedTypeOwner(q: TokenInformation): ParserToken | undefined {
+        if (!q.token || !q.ast) return;
+        const tokens = q.ast.tokens;
+        const dot = tokens[q.token.index - 1];
+        const owner = tokens[q.token.index - 2];
+        if (dot?.text === '.' && owner?.type === SemanticClass.ClassReference) return owner;
+    }
+
     private isTypeQuery(q: TokenInformation): boolean {
         if (!q.token || !q.ast) return false;
-        if (q.token.type === SemanticClass.ClassReference) {
+        if (q.token.type === SemanticClass.ClassReference || q.token.type === SemanticClass.TypeReference) {
             return true;
         }
         if (q.token.type === SemanticClass.StructDeclaration) {

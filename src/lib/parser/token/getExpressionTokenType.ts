@@ -15,6 +15,9 @@ export function getExpressionTokenType(token: Token): DetectedExpressionTypes {
     else if (LANGUAGE_CONSTANTS.test(text)) {
         return SemanticClass.LanguageConstant;
     }
+    else if (COMPOUND_ASSIGNMENTS.test(text)) {
+        return SemanticClass.AssignmentOperator;
+    }
     else if (OPERATORS.test(text)){
         return SemanticClass.Operator;
     }
@@ -28,7 +31,8 @@ export function getExpressionTokenType(token: Token): DetectedExpressionTypes {
 
 const NUMERIC = /^[+-]?[0-9]/;
 const LANGUAGE_CONSTANTS = /^(true|false|none)$/i;
-const OPERATORS = /^(?:[-+=*/<>!@$]|[<>=!~]=|\+\+|--|&&|\|\||new|dot|cross)$/i;
+const COMPOUND_ASSIGNMENTS = /^[-+*/]=$/;
+const OPERATORS = /^(?:[-+=*/<>!@$%~&^|]|[<>=!~]=|\+\+|--|&&|\^\^|\|\||\*\*|<<|>>>?|new|dot|cross)$/i;
 const IDENTIFIERS = /^[a-z_]/i;
 
 type DetectedExpressionTypes 
@@ -38,4 +42,5 @@ type DetectedExpressionTypes
     | SemanticClass.Identifier
     | SemanticClass.Operator
     | SemanticClass.LanguageConstant
+    | SemanticClass.AssignmentOperator
     | SemanticClass.None;

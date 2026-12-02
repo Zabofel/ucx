@@ -25,7 +25,7 @@ export class OperatorSpacing implements AstBasedLinter
             const isStringConcat = token.text === '$' || token.text === '@';
             const isIncrementDecrement = token.text === '++' || token.text === '--';
             const prevIsParen = prev?.text === '(';
-            const isPreceededByOperator = prev.type === C.Operator;
+            const isPreceededByOperator = prev?.type === C.Operator;
             if (prev && prev.line === token.line && !prevIsParen)
             {
                 // handle space before operator
@@ -125,7 +125,7 @@ function canOperatorBeAppliedTo(token: ParserToken, isRight: boolean)
     }
 }
 
-const canBePrefixOperatorRegex = /^[-!]$/;
+const canBePrefixOperatorRegex = /^[-!~]$/;
 
 function isInDefaultPropertiesScope(token: ParserToken, ast: UnrealClass): boolean {
     const begin = ast.defaultPropertiesFirstToken;

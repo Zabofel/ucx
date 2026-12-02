@@ -103,7 +103,7 @@ function parseFnLocalDeclaration(parser: UcParser, token: Token)
         name: null,
         template: null,
     });
-    parser.rootFn = tokenTextLower === 'class' ? parseFnLocalGenericBegin : parseFnLocalVar;
+    parser.rootFn = /^(class|array)$/.test(tokenTextLower) ? parseFnLocalGenericBegin : parseFnLocalVar;
     token.type = C.TypeReference;
 }
 
@@ -142,6 +142,9 @@ function parseFnLocalGenericType(parser: UcParser, token: Token) {
 function parseFnLocalGenericEnd(parser: UcParser, token: Token)
 {
     switch (token.text) {
+    case '.':
+        parser.rootFn = parseFnLocalGenericType;
+        break;
     case '>':
         token.type = C.GenericArgEnd;
         parser.rootFn = parseFnLocalVar;
@@ -160,6 +163,10 @@ function parseFnLocalVar(parser: UcParser, token: Token)
 {
     switch(token.text)
     {
+    case '.':
+        if (parser.lastFnLocal.type) parser.lastFnLocal.type.type = C.ClassReference;
+        parser.rootFn = parseQualifiedLocalType;
+        break;
     case ',':
         const fn = parser.lastFn;
         fn.locals.push({
@@ -179,6 +186,12 @@ function parseFnLocalVar(parser: UcParser, token: Token)
         token.type = C.LocalVariable;
         break;
     }
+}
+
+function parseQualifiedLocalType(parser: UcParser, token: Token) {
+    parser.lastFnLocal.type = token;
+    token.type = C.TypeReference;
+    parser.rootFn = parseFnLocalVar;
 }
 
 function parseFnLocalVarArrayCount(parser: UcParser, token: Token) {

@@ -15,6 +15,9 @@ export function resolveFunctionModifiers(parser: UcParser): Partial<UnrealClassF
     let isExec = false;
     for (const modifier of modifiers) {
         switch (modifier.textLower) {
+        case "protected":
+        case "public":
+            break;
         case "exec":
             isExec = true;
             break;
